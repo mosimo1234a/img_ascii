@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
+    <!-- Viewport 설정: 모바일 기기에서의 스케일링 및 반응형 디자인 보장 -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Liquid Glass ASCII 아트 변환기</title>
     <!-- Tailwind CSS 로드 -->
@@ -11,12 +12,13 @@
         body {
             font-family: 'Inter', sans-serif;
             background: linear-gradient(135deg, #4c1d95 0%, #a78bfa 100%);
-            height: 100vh;
+            /* 최소 높이 100vh로 설정하여 모바일에서 콘텐츠가 잘리지 않도록 함 */
+            min-height: 100vh; 
             overflow-y: auto;
             display: flex;
             justify-content: center;
             align-items: flex-start;
-            padding-top: 40px;
+            padding: 40px 0; /* 상하 패딩 추가 */
         }
 
         /* Glassmorphism/Liquid Glass 핵심 스타일 */
@@ -36,7 +38,7 @@
             box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.5);
         }
 
-        /* 배경의 움직이는 요소들 (Liquid Effect) - 유지 */
+        /* 배경의 움직이는 요소들 (Liquid Effect) */
         .liquid-bg {
             position: fixed;
             width: 350px;
@@ -59,18 +61,18 @@
             100% { transform: translate(-50px, 50px) scale(0.8); }
         }
         
-        /* ASCII 아트 출력 영역 스타일 (폰트 안정화) */
+        /* ASCII 아트 출력 영역 스타일 (모든 기기 안정화를 위한 폰트 스택 강화) */
         #asciiOutput {
-            /* 가장 안정적인 단일 폭(Monospace) 폰트 우선 순위 지정 */
-            font-family: 'Consolas', 'Courier New', monospace; 
+            /* 윈도우, 맥, 리눅스에서 가장 안정적인 단일 폭 폰트 목록을 우선순위로 지정 */
+            font-family: 'Consolas', 'Menlo', 'Monaco', 'Lucida Console', 'Courier New', monospace; 
             white-space: pre;
             overflow: auto;
             min-height: 200px;
-            /* 기본적으로 반투명 배경 유지 */
             background-color: rgba(255, 255, 255, 0.15); 
             border: 1px solid rgba(255, 255, 255, 0.1);
             transition: background-color 0.3s, color 0.3s;
-            line-height: 1; /* 줄 간격 1로 설정하여 미세한 흔들림 방지 */
+            /* **가장 중요한 설정: 줄 간격 1로 고정하여 수직 출렁거림 방지** */
+            line-height: 1; 
         }
 
         /* 파일 입력 필드 숨기기 및 커스텀 버튼 스타일링 */
@@ -146,7 +148,7 @@
                 
                 <!-- 고급 모드 버튼 -->
                 <button id="selectAdvancedMode" class="mode-button glass-card p-6 rounded-2xl text-center cursor-pointer border-indigo-400">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-settings-2 mx-auto mb-3 text-yellow-300"><path d="M20 7h-9"/><path d="M14 17h-5"/><path d="M15 3L22 10"/><path d="M22 14l-7 7"/><path d="M10 20l-7-7"/><path d="M3 10l7-7"/></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-settings-2 mx-auto mb-3 text-yellow-300"><path d="M20 7h-9"/><path d="M14 17h-5"/><path d="M15 3L22 10"/><path d="M22 14l-7 7"/><path d="M10 20l-7-7"/><path d="M3 10l7-7"/><path d="M12 3l-6 6"/><path d="M12 21l6-6"/></svg>
                     <h2 class="text-xl font-bold mb-2">고급 모드</h2>
                     <p class="text-sm text-indigo-200">문자 세트, 명암, 밝기를 직접 조정합니다.</p>
                 </button>
@@ -274,18 +276,20 @@
                 <div class="mt-4 flex flex-col sm:flex-row justify-between items-center bg-white/10 p-3 rounded-xl">
                     <div class="flex items-center gap-4 mb-3 sm:mb-0">
                         <label for="fontSizeSlider" class="text-sm font-medium">폰트 크기:</label>
-                        <!-- 초기 폰트 크기를 8px로 낮춰 안정성 향상 -->
+                        <!-- 초기 폰트 크기 8px는 모바일 호환성에 유리 -->
                         <input type="range" id="fontSizeSlider" min="6" max="16" value="8"
                                class="h-2 bg-indigo-300/50 rounded-lg appearance-none cursor-pointer w-24">
                         <span id="currentFontSize" class="text-sm font-bold w-6 text-center">8px</span>
                     </div>
                     <div class="flex items-center gap-4">
                         <label for="fontFamilySelect" class="text-sm font-medium">폰트:</label>
+                        <!-- 폰트 셀렉터에 모든 기기 호환 폰트 스택 추가 -->
                         <select id="fontFamilySelect" class="p-1 rounded-lg bg-white/5 border border-white/20 text-white text-sm">
-                            <option value="'Consolas', 'Courier New', monospace">Consolas / Courier New (기본)</option>
-                            <option value="'Dank Mono', monospace">Dank Mono</option>
-                            <option value="'Courier New', monospace">Courier New</option>
+                            <option value="'Consolas', 'Menlo', 'Monaco', 'Lucida Console', 'Courier New', monospace">최대 호환 (기본)</option>
                             <option value="'Consolas', monospace">Consolas</option>
+                            <option value="'Menlo', monospace">Menlo (Mac)</option>
+                            <option value="'Courier New', monospace">Courier New</option>
+                            <option value="'Dank Mono', monospace">Dank Mono</option>
                         </select>
                     </div>
                 </div>
@@ -372,7 +376,8 @@
 
             // 폰트 크기/패밀리 초기 설정 적용
             const initialFontSize = '8';
-            const initialFontFamily = "'Consolas', 'Courier New', monospace";
+            // 모든 기기에서 가장 안정적인 Monospace 폰트 스택으로 초기화
+            const initialFontFamily = "'Consolas', 'Menlo', 'Monaco', 'Lucida Console', 'Courier New', monospace";
             
             fontSizeSlider.value = initialFontSize;
             currentFontSize.textContent = `${initialFontSize}px`;
@@ -771,8 +776,10 @@
                 let contentToDownload;
                 if (lastOutput.isHtml) {
                     // HTML 파일로 다운로드할 경우 전체 HTML 구조를 포함
+                    // 폰트 안정화를 위해 다운로드 파일에도 Monospace 폰트 스택 적용
+                    const fontStack = "'Consolas', 'Menlo', 'Monaco', 'Lucida Console', 'Courier New', monospace";
                     const colorStyle = invertOutputColor.checked ? `background-color: white; color: #333;` : `background-color: #2d3748; color: white;`;
-                    contentToDownload = `<!DOCTYPE html><html><head><title>${filename}</title></head><body style="font-family: monospace; white-space: pre; font-size: 10px; ${colorStyle} padding: 20px;">${lastOutput.content}</body></html>`;
+                    contentToDownload = `<!DOCTYPE html><html><head><title>${filename}</title></head><body style="font-family: ${fontStack}; white-space: pre; font-size: 10px; ${colorStyle} padding: 20px;">${lastOutput.content}</body></html>`;
                 } else {
                     // 순수 텍스트 파일로 다운로드
                     contentToDownload = lastOutput.content;
