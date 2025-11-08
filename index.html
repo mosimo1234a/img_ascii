@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Liquid Glass ASCII 아트 변환기</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Dank+Mono:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #4c1d95 0%, #a78bfa 100%);
+            height: 100vh;
+            overflow-y: auto;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding-top: 40px;
+        }
+
+        /* Glassmorphism/Liquid Glass 핵심 스타일 */
+        .glass-card {
+            background-color: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            color: white;
+            transition: border-color 0.3s;
+        }
+
+        /* 드래그 앤 드롭 영역 스타일 */
+        .drag-over {
+            border-color: #38bdf8 !important; /* sky-400 */
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.5);
+        }
+
+        /* 배경의 움직이는 요소들 (Liquid Effect) - 유지 */
+        .liquid-bg {
+            position: fixed;
+            width: 350px;
+            height: 350px;
+            border-radius: 50%;
+            opacity: 0.5;
+            filter: blur(100px);
+            animation: move-liquid 25s infinite alternate;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .liquid-1 { background-color: #6366f1; top: 5%; left: 5%; animation-delay: 0s; }
+        .liquid-2 { background-color: #f472b6; bottom: 10%; right: 5%; animation-delay: 8s; }
+        .liquid-3 { background-color: #34d399; top: 70%; left: 30%; animation-delay: 15s; }
+
+        @keyframes move-liquid {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(100px, -100px) scale(1.2); }
+            100% { transform: translate(-50px, 50px) scale(0.8); }
+        }
+        
+        /* ASCII 아트 출력 영역 스타일 (폰트 안정화) */
+        #asciiOutput {
+            /* 가장 안정적인 단일 폭(Monospace) 폰트 우선 순위 지정 */
+            font-family: 'Consolas', 'Courier New', monospace; 
+            white-space: pre;
+            overflow: auto;
+            min-height: 200px;
+            /* 기본적으로 반투명 배경 유지 */
+            background-color: rgba(255, 255, 255, 0.15); 
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: background-color 0.3s, color 0.3s;
+            line-height: 1; /* 줄 간격 1로 설정하여 미세한 흔들림 방지 */
+        }
+
+        /* 파일 입력 필드 숨기기 및 커스텀 버튼 스타일링 */
+        .custom-file-upload {
+            border: 1px solid #6366f1;
+            display: inline-block;
+            padding: 8px 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            background-color: #6366f1;
+        }
+        .custom-file-upload:hover {
+            background-color: #4f46e5;
+        }
+        
+        /* 모드 선택 버튼 스타일 */
+        .mode-button {
+            transition: all 0.3s;
+        }
+        .mode-button:hover {
+            border-color: #38bdf8;
+            transform: translateY(-4px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5);
+        }
+        .mode-button:active {
+             transform: translateY(-1px);
+             box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+        }
+
+        /* 로딩 스피너 */
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #fff;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            display: none;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 배경의 움직이는 요소들 (Liquid Effect) -->
+    <div class="liquid-bg liquid-1"></div>
+    <div class="liquid-bg liquid-2"></div>
+    <div class="liquid-bg liquid-3"></div>
+
+    <!-- 전체 컨테이너 -->
+    <div class="w-full max-w-4xl z-10 mx-4 mb-10">
+        
+        <!-- 모드 선택 화면 (초기 화면) -->
+        <div id="modeSelectionScreen" class="glass-card p-8 md:p-10 rounded-3xl hidden">
+             <h1 class="text-3xl md:text-4xl font-extrabold text-white text-center mb-4 drop-shadow-lg">
+                모드 선택
+            </h1>
+            <p class="text-md text-indigo-200 text-center mb-10">
+                원하는 변환 모드를 선택해 주세요.
+            </p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- 초보 모드 버튼 -->
+                <button id="selectBeginnerMode" class="mode-button glass-card p-6 rounded-2xl text-center cursor-pointer border-indigo-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-rocket mx-auto mb-3 text-green-300"><path d="M4.5 15.5L7.5 12.5"/><path d="m11 2 4 4"/><path d="m13 4 4 4"/><path d="m14 10 3-3"/><path d="M19 14l-3 3"/><path d="M10.5 5.5l-3 3"/><path d="M13 18l-3-3"/><path d="M21 12l-6 6"/><path d="M3 12l6-6"/><path d="M12 3l-6 6"/><path d="M12 21l6-6"/></svg>
+                    <h2 class="text-xl font-bold mb-2">초보 모드</h2>
+                    <p class="text-sm text-indigo-200">기본 설정으로 빠르고 간편하게 변환합니다.</p>
+                </button>
+                
+                <!-- 고급 모드 버튼 -->
+                <button id="selectAdvancedMode" class="mode-button glass-card p-6 rounded-2xl text-center cursor-pointer border-indigo-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-settings-2 mx-auto mb-3 text-yellow-300"><path d="M20 7h-9"/><path d="M14 17h-5"/><path d="M15 3L22 10"/><path d="M22 14l-7 7"/><path d="M10 20l-7-7"/><path d="M3 10l7-7"/></svg>
+                    <h2 class="text-xl font-bold mb-2">고급 모드</h2>
+                    <p class="text-sm text-indigo-200">문자 세트, 명암, 밝기를 직접 조정합니다.</p>
+                </button>
+            </div>
+        </div>
+
+        <!-- 변환기 화면 (모드 선택 후 표시) -->
+        <!-- paste 이벤트 리스너를 위한 영역 -->
+        <div id="converterScreen" class="glass-card p-6 md:p-8 rounded-3xl hidden">
+            
+            <!-- 타이틀 및 모드 표시 -->
+            <div class="flex justify-between items-center mb-6">
+                 <h1 class="text-3xl md:text-4xl font-extrabold text-white drop-shadow-lg">
+                    ASCII ART 변환기
+                </h1>
+                <div class="flex items-center gap-3">
+                    <span id="currentModeDisplay" class="text-md font-semibold px-3 py-1 rounded-full bg-indigo-500/50 text-white"></span>
+                     <button id="backToSelection" 
+                            class="py-1 px-3 rounded-xl text-xs font-semibold bg-gray-600 hover:bg-gray-700 transition duration-200">
+                        모드 변경
+                    </button>
+                </div>
+            </div>
+            
+            <p class="text-sm text-indigo-200 mb-8">
+                드래그 앤 드롭 또는 **붙여넣기(Ctrl+V)**로 이미지를 업로드하고 변환을 시작하세요.
+            </p>
+            
+            <!-- 설정 및 입력 영역 -->
+            <div class="bg-white/10 p-5 rounded-2xl mb-6 flex flex-col gap-6">
+
+                <!-- 1열: 파일 업로드 / 미리보기 / 폭 & 높이 정보 -->
+                <div class="flex flex-col md:flex-row items-start gap-4">
+                    
+                    <!-- 파일 업로드 및 미리보기 -->
+                    <div class="flex-grow w-full md:w-auto flex items-center gap-4">
+                        <img id="imagePreview" class="rounded-lg object-cover w-20 h-20 border-2 border-white/50 hidden shadow-lg" alt="Image Preview">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">이미지 파일 선택 (D&D / Ctrl+V 가능)</label>
+                            <label for="imageUpload" class="custom-file-upload rounded-xl text-white font-bold">
+                                파일 선택
+                            </label>
+                            <input type="file" id="imageUpload" class="hidden" accept="image/*">
+                            <p id="fileNameDisplay" class="text-xs mt-2 text-indigo-200 truncate">선택된 파일 없음</p>
+                        </div>
+                    </div>
+
+                    <!-- 폭 설정 및 높이 정보 -->
+                    <div class="w-full md:w-36 pt-4 md:pt-0">
+                        <label for="widthInput" class="block text-sm font-medium mb-2">출력 폭</label>
+                        <input type="number" id="widthInput" value="100" min="20" max="400"
+                               class="w-full p-2 rounded-xl bg-white/5 border border-white/20 text-white focus:ring-indigo-300 focus:border-indigo-300 transition duration-300">
+                        <p class="text-xs mt-1 text-indigo-200">계산된 높이: <span id="heightDisplay" class="font-bold">N/A</span></p>
+                    </div>
+                </div>
+
+                <!-- 2열: 컬러 모드 (STANDARD) + 고급 설정 (ADVANCED) -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                    
+                    <!-- 컬러 모드 -->
+                    <div class="flex items-center md:col-span-1">
+                         <input type="checkbox" id="colorMode" class="form-checkbox h-5 w-5 text-green-500 rounded border-white/20 bg-white/10 focus:ring-green-500">
+                         <label for="colorMode" class="ml-2 text-sm font-medium">컬러 모드 (HTML 출력)</label>
+                    </div>
+                    
+                    <!-- Advanced Settings Container - JS에 따라 표시/숨김 -->
+                    <div id="advancedSettings" class="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                        
+                        <!-- 1. 문자 세트, 프리셋 및 매핑 반전 -->
+                        <div>
+                            <label for="charSetPreset" class="block text-sm font-medium mb-2">문자 세트 프리셋</label>
+                            <select id="charSetPreset" class="w-full p-2 rounded-xl bg-white/5 border border-white/20 text-white focus:ring-indigo-300 transition duration-300">
+                                <option value="default">기본 (밝음 -> 어두움)</option>
+                                <option value="simple">단순 대비 ( . # )</option>
+                                <option value="dense">고밀도 디테일</option>
+                                <option value="unicode">유니코드 블록 (고해상도)</option>
+                            </select>
+
+                            <label for="charSetInput" class="block text-sm font-medium mt-3 mb-2">문자 세트 (직접 입력)</label>
+                            <input type="text" id="charSetInput" value=".':-~=*+?%#@"
+                                   class="w-full p-2 rounded-xl bg-white/5 border border-white/20 text-white focus:ring-indigo-300 focus:border-indigo-300 transition duration-300 font-mono text-sm">
+                            
+                            <!-- 매핑 반전 체크박스 -->
+                            <div class="flex items-center mt-4">
+                                 <input type="checkbox" id="invertMapping" class="form-checkbox h-5 w-5 text-red-500 rounded border-white/20 bg-white/10 focus:ring-red-500">
+                                 <label for="invertMapping" class="ml-2 text-sm font-medium">매핑 순서 반전 (밝은 곳에 진한 문자)</label>
+                            </div>
+                        </div>
+
+                        <!-- 2. 명암, 밝기 및 출력 반전 -->
+                        <div>
+                            <!-- 명암 대비 및 밝기 조절 -->
+                            <label class="block text-sm font-medium mb-2">명암 대비 (<span id="contrastValue">100</span>%)</label>
+                            <input type="range" id="contrastInput" min="50" max="200" value="100"
+                                   class="w-full h-2 bg-white/20 rounded-lg appearance-none cursor-pointer range-lg">
+                            <label class="block text-sm font-medium mt-2 mb-2">밝기 (<span id="brightnessValue">100</span>%)</label>
+                            <input type="range" id="brightnessInput" min="50" max="200" value="100"
+                                   class="w-full h-2 bg-white/20 rounded-lg appearance-none cursor-pointer range-lg">
+
+                            <!-- 출력 색상 반전 체크박스 -->
+                            <div class="flex items-center mt-4">
+                                 <input type="checkbox" id="invertOutputColor" class="form-checkbox h-5 w-5 text-gray-500 rounded border-white/20 bg-white/10 focus:ring-gray-500">
+                                 <label for="invertOutputColor" class="ml-2 text-sm font-medium">출력 배경 반전 (흰 바탕/흑백)</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                </div>
+
+                <!-- 변환 버튼 -->
+                <button id="convertBtn"
+                        class="w-full py-3 px-6 rounded-xl text-lg font-bold bg-green-500 hover:bg-green-600 transition duration-300 transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center">
+                    변환 시작
+                </button>
+            </div>
+
+            <!-- 변환 결과 영역 -->
+            <div class="mt-4">
+                <h2 class="text-xl font-bold mb-3">변환 결과</h2>
+                <div id="asciiOutput" class="p-4 rounded-xl text-gray-50 text-xs shadow-inner">
+                    이미지를 업로드하고 설정을 조정한 후 '변환 시작' 버튼을 눌러주세요.
+                </div>
+
+                <!-- 뷰어 개선 (폰트 및 크기) -->
+                <div class="mt-4 flex flex-col sm:flex-row justify-between items-center bg-white/10 p-3 rounded-xl">
+                    <div class="flex items-center gap-4 mb-3 sm:mb-0">
+                        <label for="fontSizeSlider" class="text-sm font-medium">폰트 크기:</label>
+                        <!-- 초기 폰트 크기를 8px로 낮춰 안정성 향상 -->
+                        <input type="range" id="fontSizeSlider" min="6" max="16" value="8"
+                               class="h-2 bg-indigo-300/50 rounded-lg appearance-none cursor-pointer w-24">
+                        <span id="currentFontSize" class="text-sm font-bold w-6 text-center">8px</span>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <label for="fontFamilySelect" class="text-sm font-medium">폰트:</label>
+                        <select id="fontFamilySelect" class="p-1 rounded-lg bg-white/5 border border-white/20 text-white text-sm">
+                            <option value="'Consolas', 'Courier New', monospace">Consolas / Courier New (기본)</option>
+                            <option value="'Dank Mono', monospace">Dank Mono</option>
+                            <option value="'Courier New', monospace">Courier New</option>
+                            <option value="'Consolas', monospace">Consolas</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="mt-4 flex justify-between items-center">
+                    <div id="loadingIndicator" class="spinner"></div>
+                    <div class="flex gap-4">
+                        <button id="downloadBtn" class="py-2 px-4 rounded-xl text-sm font-semibold bg-indigo-500 hover:bg-indigo-600 transition duration-300">
+                            파일 다운로드 (.txt / .html)
+                        </button>
+                        <button id="copyBtn" class="py-2 px-4 rounded-xl text-sm font-semibold bg-gray-500 hover:bg-gray-600 transition duration-300">
+                            결과 복사 (순수 텍스트)
+                        </button>
+                    </div>
+                </div>
+                
+                <p id="statusMessage" class="text-sm mt-3 text-yellow-300 hidden"></p>
+            </div>
+
+            <!-- 숨겨진 캔버스 (이미지 데이터 처리용) -->
+            <canvas id="imageCanvas" style="display: none;"></canvas>
+
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM 요소 참조 ---
+            const uploadInput = document.getElementById('imageUpload');
+            const widthInput = document.getElementById('widthInput');
+            const charSetInput = document.getElementById('charSetInput');
+            const colorModeInput = document.getElementById('colorMode');
+            const contrastInput = document.getElementById('contrastInput');
+            const brightnessInput = document.getElementById('brightnessInput');
+            const convertBtn = document.getElementById('convertBtn');
+            const copyBtn = document.getElementById('copyBtn');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const asciiOutput = document.getElementById('asciiOutput');
+            const fileNameDisplay = document.getElementById('fileNameDisplay');
+            const loadingIndicator = document.getElementById('loadingIndicator');
+            const statusMessage = document.getElementById('statusMessage');
+            const imagePreview = document.getElementById('imagePreview');
+            const heightDisplay = document.getElementById('heightDisplay');
+            const contrastValueDisplay = document.getElementById('contrastValue');
+            const brightnessValueDisplay = document.getElementById('brightnessValue');
+            const imageCanvas = document.getElementById('imageCanvas');
+            const ctx = imageCanvas.getContext('2d', { willReadFrequently: true });
+            
+            // 모드 관리 관련 요소
+            const modeSelectionScreen = document.getElementById('modeSelectionScreen');
+            const converterScreen = document.getElementById('converterScreen');
+            const selectBeginnerMode = document.getElementById('selectBeginnerMode');
+            const selectAdvancedMode = document.getElementById('selectAdvancedMode');
+            const backToSelection = document.getElementById('backToSelection');
+            const currentModeDisplay = document.getElementById('currentModeDisplay');
+            const advancedSettings = document.getElementById('advancedSettings');
+
+            // 추가된 기능 요소
+            const charSetPreset = document.getElementById('charSetPreset');
+            const invertMapping = document.getElementById('invertMapping');
+            const invertOutputColor = document.getElementById('invertOutputColor');
+            const fontSizeSlider = document.getElementById('fontSizeSlider');
+            const currentFontSize = document.getElementById('currentFontSize');
+            const fontFamilySelect = document.getElementById('fontFamilySelect');
+
+
+            // --- 상태 변수 및 상수 ---
+            let uploadedImage = null; 
+            let originalWidth = 0;
+            let originalHeight = 0;
+            let lastOutput = { content: null, isHtml: false }; 
+            let currentMode = 'selection'; 
+
+            // 문자열의 세로 폭 대비 가로 폭을 보정하는 비율
+            const CHAR_RATIO_CORRECTION = 1.65; 
+            const DEFAULT_CHAR_SET = " .':-~=*+?%#@";
+
+            const CHAR_PRESETS = {
+                default: " .':-~=*+?%#@", 
+                simple: " .#",
+                dense: "$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,^`'. ", 
+                unicode: "░▒▓█" // 아스키 블록 모드 (고해상도)
+            };
+
+            // 폰트 크기/패밀리 초기 설정 적용
+            const initialFontSize = '8';
+            const initialFontFamily = "'Consolas', 'Courier New', monospace";
+            
+            fontSizeSlider.value = initialFontSize;
+            currentFontSize.textContent = `${initialFontSize}px`;
+            asciiOutput.style.fontSize = `${initialFontSize}px`;
+            
+            fontFamilySelect.value = initialFontFamily;
+            asciiOutput.style.fontFamily = initialFontFamily;
+
+
+            // --- Debounce Utility (실시간/자동 변환 모드) ---
+            function debounce(func, timeout = 300) {
+                let timer;
+                return (...args) => {
+                    clearTimeout(timer);
+                    timer = setTimeout(() => { func.apply(this, args); }, timeout);
+                };
+            }
+
+            const debouncedConvert = debounce(() => {
+                // 고급 모드일 때만 자동 변환 실행
+                if (uploadedImage && currentMode === 'advanced') {
+                    // 자동 변환 시 로딩/메시지 없이 조용히 실행 (silent=true)
+                    convertLogic(true); 
+                }
+            }, 300);
+
+
+            // --- UI 상태 관리 함수 ---
+            function switchScreen(screen) {
+                modeSelectionScreen.classList.add('hidden');
+                converterScreen.classList.add('hidden');
+                if (screen === 'selection') {
+                    modeSelectionScreen.classList.remove('hidden');
+                } else if (screen === 'converter') {
+                    converterScreen.classList.remove('hidden');
+                }
+            }
+
+            function setMode(mode) {
+                currentMode = mode;
+                
+                if (mode === 'beginner') {
+                    currentModeDisplay.textContent = '초보 모드';
+                    advancedSettings.classList.add('hidden');
+                    // 초보 모드 기본값 설정 (UI 상태도 업데이트)
+                    charSetInput.value = DEFAULT_CHAR_SET;
+                    contrastInput.value = 100;
+                    brightnessInput.value = 100;
+                    invertMapping.checked = false; 
+                    invertOutputColor.checked = false; 
+                    contrastValueDisplay.textContent = 100;
+                    brightnessValueDisplay.textContent = 100;
+                    charSetPreset.value = 'default';
+                } else if (mode === 'advanced') {
+                    currentModeDisplay.textContent = '고급 모드';
+                    advancedSettings.classList.remove('hidden');
+                }
+                
+                switchScreen('converter');
+                if (uploadedImage) convertLogic(); // 모드 전환 시 이미지 있으면 변환 실행
+            }
+            
+            // 초기 화면 설정
+            switchScreen('selection');
+
+            // 모드 선택 버튼 이벤트
+            selectBeginnerMode.addEventListener('click', () => setMode('beginner'));
+            selectAdvancedMode.addEventListener('click', () => setMode('advanced'));
+            backToSelection.addEventListener('click', () => switchScreen('selection'));
+
+
+            // --- 이미지 로드 및 처리 ---
+
+            /**
+             * 이미지를 Image 객체로 로드하고, 미리보기 및 원본 크기 정보를 업데이트합니다.
+             * @param {string} url - 이미지 URL (data URL 또는 Blob URL)
+             * @param {string} name - 파일 이름
+             */
+            function loadImage(url, name) {
+                loadingIndicator.style.display = 'block';
+                statusMessage.textContent = '이미지를 로드 중입니다...';
+                statusMessage.classList.remove('hidden');
+
+                const img = new Image();
+                img.onload = function() {
+                    uploadedImage = img;
+                    originalWidth = img.width;
+                    originalHeight = img.height;
+
+                    imagePreview.src = url;
+                    imagePreview.classList.remove('hidden');
+                    fileNameDisplay.textContent = name;
+                    
+                    // 폭 입력란의 값에 맞춰 높이 표시 업데이트
+                    updateOutputDimensions(parseInt(widthInput.value));
+
+                    // 로드 후 즉시 변환 (자동 변환)
+                    convertLogic(); 
+                };
+
+                img.onerror = function() {
+                    statusMessage.textContent = '⚠️ 이미지 로드에 실패했습니다.';
+                    loadingIndicator.style.display = 'none';
+                    uploadedImage = null;
+                };
+
+                img.crossOrigin = "Anonymous"; // CORS 문제 방지
+                img.src = url;
+            }
+
+            /**
+             * 파일 입력 이벤트 핸들러
+             * @param {Event} e - 이벤트 객체 (change 또는 drop 이벤트)
+             */
+            function handleImageFile(file) {
+                if (!file || !file.type.startsWith('image/')) {
+                    statusMessage.textContent = '⚠️ 유효한 이미지 파일을 선택하세요.';
+                    statusMessage.classList.remove('hidden');
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = (e) => loadImage(e.target.result, file.name);
+                reader.readAsDataURL(file);
+            }
+
+            // 파일 선택 이벤트
+            uploadInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleImageFile(e.target.files[0]);
+                }
+            });
+
+            // 드래그 앤 드롭 이벤트 처리
+            converterScreen.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                converterScreen.classList.add('drag-over');
+            });
+            converterScreen.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                converterScreen.classList.remove('drag-over');
+            });
+            converterScreen.addEventListener('drop', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                converterScreen.classList.remove('drag-over');
+                if (e.dataTransfer.files.length > 0) {
+                    handleImageFile(e.dataTransfer.files[0]);
+                }
+            });
+
+            // 붙여넣기 (Ctrl+V) 이벤트 처리
+            document.addEventListener('paste', (e) => {
+                // 현재 컨버터 화면이 활성화된 경우에만 처리
+                if (converterScreen.classList.contains('hidden')) return;
+
+                const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+                for (const item of items) {
+                    if (item.type.indexOf('image') !== -1) {
+                        e.preventDefault();
+                        const blob = item.getAsFile();
+                        handleImageFile(blob);
+                        return;
+                    }
+                }
+            });
+
+            // --- 변환 로직 ---
+
+            /**
+             * 이미지 픽셀을 분석하여 ASCII 아트로 변환합니다.
+             * @param {boolean} silent - 메시지 표시 없이 조용히 실행할지 여부
+             */
+            function convertLogic(silent = false) {
+                if (!uploadedImage) {
+                    if (!silent) {
+                        statusMessage.textContent = '⚠️ 이미지를 먼저 업로드해 주세요.';
+                        statusMessage.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                if (!silent) {
+                    loadingIndicator.style.display = 'block';
+                    statusMessage.textContent = '변환 중입니다...';
+                    statusMessage.classList.remove('hidden');
+                }
+                
+                // 브라우저가 UI 업데이트를 처리하도록 지연
+                setTimeout(() => {
+                    try {
+                        const targetWidth = parseInt(widthInput.value);
+                        const targetHeight = updateOutputDimensions(targetWidth);
+
+                        const charSet = charSetInput.value;
+                        const charSetLength = charSet.length;
+                        const contrast = parseFloat(contrastInput.value) / 100;
+                        const brightness = parseFloat(brightnessInput.value) / 100;
+                        const isColor = colorModeInput.checked;
+                        const invertMap = invertMapping.checked;
+                        const invertOutput = invertOutputColor.checked;
+
+                        // 캔버스 크기 설정 및 이미지 그리기
+                        imageCanvas.width = targetWidth;
+                        imageCanvas.height = targetHeight;
+
+                        // 명암 및 밝기 조절을 위한 CSS 필터 적용
+                        ctx.filter = `contrast(${contrast}) brightness(${brightness})`;
+                        ctx.drawImage(uploadedImage, 0, 0, targetWidth, targetHeight);
+                        ctx.filter = 'none'; // 필터 초기화
+
+                        // 픽셀 데이터 가져오기
+                        const imageData = ctx.getImageData(0, 0, targetWidth, targetHeight).data;
+
+                        let ascii = '';
+                        let html = '';
+                        lastOutput.isHtml = isColor || invertOutput;
+                        
+                        // 출력 스타일 업데이트 (배경/글자색 반전)
+                        updateOutputStyle(invertOutput);
+
+                        for (let y = 0; y < targetHeight; y++) {
+                            for (let x = 0; x < targetWidth; x++) {
+                                const i = (y * targetWidth + x) * 4;
+                                const r = imageData[i];
+                                const g = imageData[i + 1];
+                                const b = imageData[i + 2];
+                                
+                                // 1. 휘도(Luminosity) 계산 (가중 평균)
+                                const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+                                // 2. 문자 인덱스 결정
+                                // gray(0-255)를 charSetLength 범위로 매핑
+                                let charIndex = Math.floor((gray / 255) * charSetLength);
+                                
+                                // 매핑 반전 옵션
+                                if (invertMap) {
+                                    charIndex = charSetLength - 1 - charIndex;
+                                }
+
+                                // 인덱스 클램핑
+                                charIndex = Math.max(0, Math.min(charSetLength - 1, charIndex));
+                                const char = charSet.charAt(charIndex);
+
+                                // 3. 출력 생성
+                                if (isColor) {
+                                    // 컬러 모드: <span> 태그를 사용하여 개별 문자 색상 지정
+                                    const hexColor = rgbToHex(r, g, b);
+                                    html += `<span style="color: ${hexColor};">${char}</span>`;
+                                    ascii += char;
+                                } else {
+                                    // 흑백 모드: 순수 텍스트에 문자 추가
+                                    ascii += char;
+                                }
+                            }
+                            ascii += '\n';
+                            if (isColor) {
+                                html += '\n';
+                            }
+                        }
+
+                        // 결과 출력
+                        asciiOutput.textContent = isColor ? '' : ascii;
+                        asciiOutput.innerHTML = isColor ? html : ascii;
+                        lastOutput.content = isColor ? html : ascii;
+
+                        if (!silent) {
+                            statusMessage.textContent = '✅ 변환이 완료되었습니다.';
+                        }
+                        
+                    } catch (error) {
+                        statusMessage.textContent = `⚠️ 변환 중 오류 발생: ${error.message}`;
+                        console.error("Conversion Error:", error);
+                    } finally {
+                        loadingIndicator.style.display = 'none';
+                        if (!silent) {
+                            setTimeout(() => statusMessage.classList.add('hidden'), 3000);
+                        }
+                    }
+                }, 50); // 짧은 지연으로 UI 블로킹 방지
+            }
+
+            /**
+             * 폭 입력에 기반하여 높이를 계산하고 UI를 업데이트합니다.
+             * @param {number} targetWidth - 목표 출력 폭
+             * @returns {number} 계산된 목표 출력 높이
+             */
+            function updateOutputDimensions(targetWidth) {
+                if (!uploadedImage) return 0;
+                
+                // 폰트의 가로/세로 비율 (CHAR_RATIO_CORRECTION)을 보정하여 출력 높이를 계산
+                const targetHeight = Math.round(
+                    (originalHeight / originalWidth) * targetWidth / 
+                    CHAR_RATIO_CORRECTION
+                );
+
+                heightDisplay.textContent = targetHeight;
+                return targetHeight;
+            }
+
+            // --- 유틸리티 및 이벤트 리스너 ---
+
+            // RGB를 Hex 코드로 변환
+            function componentToHex(c) {
+                const hex = c.toString(16);
+                return hex.length == 1 ? "0" + hex : hex;
+            }
+
+            function rgbToHex(r, g, b) {
+                return "#" + componentToHex(r) + componentToHex(g) + componentToHex(b);
+            }
+
+            // 출력 스타일 (배경/글자색 반전) 업데이트
+            function updateOutputStyle(invertOutput) {
+                 if (invertOutput) {
+                    asciiOutput.classList.remove('bg-white/15', 'text-gray-50');
+                    asciiOutput.classList.add('bg-white', 'text-gray-800', 'shadow-xl');
+                } else {
+                    asciiOutput.classList.remove('bg-white', 'text-gray-800', 'shadow-xl');
+                    asciiOutput.classList.add('bg-white/15', 'text-gray-50');
+                }
+            }
+            
+            // 프리셋 선택 시 문자 세트 업데이트
+            charSetPreset.addEventListener('change', () => {
+                const presetValue = charSetPreset.value;
+                if (presetValue in CHAR_PRESETS) {
+                    charSetInput.value = CHAR_PRESETS[presetValue];
+                }
+                if (currentMode === 'advanced') debouncedConvert();
+            });
+
+            // 입력/설정 변경 시 자동 변환 및 UI 업데이트 (고급 모드 전용)
+            widthInput.addEventListener('input', () => {
+                updateOutputDimensions(parseInt(widthInput.value));
+                debouncedConvert();
+            });
+
+            contrastInput.addEventListener('input', () => {
+                contrastValueDisplay.textContent = contrastInput.value;
+                debouncedConvert();
+            });
+
+            brightnessInput.addEventListener('input', () => {
+                brightnessValueDisplay.textContent = brightnessInput.value;
+                debouncedConvert();
+            });
+            
+            // 문자 세트, 컬러 모드, 매핑 반전 변경 시
+            charSetInput.addEventListener('input', () => { debouncedConvert(); });
+            colorModeInput.addEventListener('change', () => { convertLogic(); });
+            invertMapping.addEventListener('change', () => { debouncedConvert(); });
+            
+            // 출력 색상 반전 변경 시 (배경 및 변환 재실행)
+            invertOutputColor.addEventListener('change', () => { 
+                convertLogic(); 
+            });
+
+
+            // --- 변환 시작 버튼 (초보 모드 전용) ---
+            convertBtn.addEventListener('click', () => {
+                if (currentMode === 'beginner' || uploadedImage) {
+                    convertLogic();
+                } else {
+                    statusMessage.textContent = '⚠️ 이미지를 먼저 업로드해 주세요.';
+                    statusMessage.classList.remove('hidden');
+                    setTimeout(() => statusMessage.classList.add('hidden'), 3000);
+                }
+            });
+
+            // --- 뷰어 스타일 조절 ---
+            fontSizeSlider.addEventListener('input', (e) => {
+                const size = e.target.value;
+                asciiOutput.style.fontSize = `${size}px`;
+                currentFontSize.textContent = `${size}px`;
+            });
+            
+            fontFamilySelect.addEventListener('change', (e) => {
+                asciiOutput.style.fontFamily = e.target.value;
+            });
+
+
+            // --- 결과 다운로드 ---
+            downloadBtn.addEventListener('click', () => {
+                if (!lastOutput.content) {
+                    statusMessage.textContent = '⚠️ 다운로드할 변환 결과가 없습니다.';
+                    statusMessage.classList.remove('hidden');
+                    setTimeout(() => statusMessage.classList.add('hidden'), 3000);
+                    return;
+                }
+
+                const filename = fileNameDisplay.textContent.replace(/\.[^/.]+$/, "") || 'ascii_art';
+                const fileExtension = lastOutput.isHtml ? '.html' : '.txt';
+                
+                let contentToDownload;
+                if (lastOutput.isHtml) {
+                    // HTML 파일로 다운로드할 경우 전체 HTML 구조를 포함
+                    const colorStyle = invertOutputColor.checked ? `background-color: white; color: #333;` : `background-color: #2d3748; color: white;`;
+                    contentToDownload = `<!DOCTYPE html><html><head><title>${filename}</title></head><body style="font-family: monospace; white-space: pre; font-size: 10px; ${colorStyle} padding: 20px;">${lastOutput.content}</body></html>`;
+                } else {
+                    // 순수 텍스트 파일로 다운로드
+                    contentToDownload = lastOutput.content;
+                }
+                
+                const blob = new Blob([contentToDownload], { 
+                    type: lastOutput.isHtml ? 'text/html' : 'text/plain' 
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename + fileExtension;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                statusMessage.textContent = `💾 ${filename}${fileExtension} 파일 다운로드 완료.`;
+                statusMessage.classList.remove('hidden');
+                setTimeout(() => statusMessage.classList.add('hidden'), 3000);
+            });
+
+
+            // --- 결과 복사 ---
+            copyBtn.addEventListener('click', () => {
+                if (!lastOutput.content) {
+                    statusMessage.textContent = '⚠️ 복사할 변환 결과가 없습니다.';
+                    statusMessage.classList.remove('hidden');
+                    setTimeout(() => statusMessage.classList.add('hidden'), 3000);
+                    return;
+                }
+
+                // 순수 텍스트 내용만 복사 (HTML 마크업 제거)
+                const textContent = asciiOutput.textContent; 
+
+                // navigator.clipboard.writeText는 iframe에서 제한될 수 있으므로 execCommand 사용
+                const tempTextArea = document.createElement('textarea');
+                tempTextArea.value = textContent;
+                document.body.appendChild(tempTextArea);
+                tempTextArea.select();
+
+                try {
+                    const successful = document.execCommand('copy');
+                    if (successful) {
+                        statusMessage.textContent = '📋 순수 텍스트가 클립보드에 복사되었습니다.';
+                    } else {
+                        statusMessage.textContent = '⚠️ 클립보드 복사에 실패했습니다.';
+                    }
+                } catch (err) {
+                    statusMessage.textContent = '⚠️ 클립보드 복사 중 오류가 발생했습니다.';
+                }
+
+                document.body.removeChild(tempTextArea);
+                statusMessage.classList.remove('hidden');
+                setTimeout(() => statusMessage.classList.add('hidden'), 3000);
+            });
+
+        });
+    </script>
+</body>
+</html>
